@@ -1,0 +1,232 @@
+"use client";
+
+import { useState } from "react";
+import { Card, Label, Tag, Pill, TextInput, Button, BackButton } from "@/components/ui";
+import { useRouter } from "next/navigation";
+import { createEvent } from "@/lib/actions/events";
+import { eventColorPalette } from "@/lib/utils";
+
+const fieldTypes = [
+  "Número",
+  "Texto",
+  "Seletor",
+  "Escala 1-5",
+  "Sim/Não",
+  "Hora",
+  "Data",
+];
+
+const iconOptions = ["📖", "🏋️", "🌙", "🧘", "🥗", "💊", "🎯", "💻", "🎵", "✏️", "🚶", "🚗"];
+
+interface Field {
+  label: string;
+  type: string;
+  required: boolean;
+}
+
+export default function NovoEventoPage() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [selectedIcon, setSelectedIcon] = useState("📖");
+  const [selectedColor, setSelectedColor] = useState<string>(eventColorPalette[0].hex);
+  const [fields, setFields] = useState<Field[]>([
+    { label: "", type: "Número", required: true },
+  ]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const addField = () =>
+    setFields([...fields, { label: "", type: "Texto", required: false }]);
+
+  const removeField = (index: number) =>
+    setFields(fields.filter((_, i) => i !== index));
+
+  const updateFieldLabel = (index: number, label: string) => {
+    const f = [...fields];
+    f[index].label = label;
+    setFields(f);
+  };
+
+  const toggleRequired = (index: number) => {
+    const f = [...fields];
+    f[index].required = !f[index].required;
+    setFields(f);
+  };
+
+  const setFieldType = (index: number, type: string) => {
+    const f = [...fields];
+    f[index].type = type;
+    setFields(f);
+  };
+
+  const handleCreate = async () => {
+    setError(null);
+    if (!name.trim()) {
+      setError("Nome do evento é obrigatório.");
+      return;
+    }
+
+    const validFields = fields.filter((f) => f.label.trim());
+    if (validFields.length === 0) {
+      setError("Adicione pelo menos um campo com nome.");
+      return;
+    }
+
+    setSaving(true);
+    const result = await createEvent({
+      name: name.trim(),
+      icon: selectedIcon,
+      color: selectedColor,
+      fields: validFields.map((f) => ({
+        label: f.label.trim(),
+        field_type: f.type,
+        required: f.required,
+      })),
+    });
+
+    if (result.error) {
+      setError(result.error);
+      setSaving(false);
+    } else {
+      router.push("/eventos");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-2.5">
+        <BackButton onClick={() => router.push("/eventos")} />
+        <div>
+          <h1 className="font-serif text-xl font-bold text-mb-text">
+            Novo Evento
+          </h1>
+          <Label>Defina nome e propriedades</Label>
+        </div>
+      </div>
+
+      {/* Event name & icon */}
+      <Card>
+        <Label size="sm">Nome do evento</Label>
+        <div className="mt-2">
+          <TextInput
+            placeholder="ex: Leitura, Treino, Humor..."
+            large
+            value={name}
+            onChange={setName}
+          />
+        </div>
+        <div className="mt-3.5">
+          <Label size="sm">Ícone</Label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {iconOptions.map((ic) => (
+              <button
+                key={ic}
+                onClick={() => setSelectedIcon(ic)}
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border text-lg transition-colors ${
+                  selectedIcon === ic
+                    ? "border-mb-accent bg-mb-accent/[0.13]"
+                    : "border-mb-border bg-mb-surface-hover hover:border-mb-text-faint"
+                }`}
+              >
+                {ic}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-3.5">
+          <Label size="sm">Cor</Label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {eventColorPalette.map((c) => (
+              <button
+                key={c.hex}
+                onClick={() => setSelectedColor(c.hex)}
+                className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-all ${
+                  selectedColor === c.hex
+                    ? "border-white scale-110"
+                    : "border-transparent"
+                }`}
+                style={{ background: c.hex }}
+              />
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {/* Fields */}
+      <div>
+        <div className="mb-2.5 flex items-center justify-between">
+          <Label size="sm">Propriedades ({fields.length})</Label>
+          <button
+            onClick={addField}
+            className="cursor-pointer rounded-md border border-mb-border bg-transparent px-2.5 py-1 font-mono text-xs text-mb-text-muted transition-colors hover:border-mb-text-muted hover:text-mb-text"
+          >
+            + campo
+          </button>
+        </div>
+
+        {fields.map((field, i) => (
+          <Card key={i} className="mb-2">
+            <div className="mb-2.5 flex gap-2">
+              <input
+                placeholder="Nome do campo..."
+                value={field.label}
+                onChange={(e) => updateFieldLabel(i, e.target.value)}
+                className="flex-1 rounded-lg border border-mb-border bg-mb-surface-hover px-3 py-2 font-mono text-[13px] text-mb-text outline-none transition-colors focus:border-mb-accent/50"
+              />
+              <div className="flex items-center gap-1.5">
+                <Label>obrig.</Label>
+                <button
+                  onClick={() => toggleRequired(i)}
+                  className={`flex h-[18px] w-8 cursor-pointer items-center rounded-full px-0.5 transition-colors ${
+                    field.required ? "bg-mb-accent" : "bg-mb-border"
+                  }`}
+                  style={{ border: "none" }}
+                >
+                  <div
+                    className="h-3.5 w-3.5 rounded-full bg-white transition-transform"
+                    style={{
+                      transform: field.required
+                        ? "translateX(14px)"
+                        : "translateX(0)",
+                    }}
+                  />
+                </button>
+              </div>
+              {fields.length > 1 && (
+                <button
+                  onClick={() => removeField(i)}
+                  className="cursor-pointer border-none bg-transparent text-sm text-mb-text-faint hover:text-mb-red"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {fieldTypes.map((t) => (
+                <Pill
+                  key={t}
+                  label={t}
+                  active={field.type === t}
+                  onClick={() => setFieldType(i, t)}
+                />
+              ))}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-mb-red/30 bg-mb-red/10 px-3 py-2 text-xs text-mb-red">
+          {error}
+        </div>
+      )}
+
+      <Button
+        className={`w-full ${saving ? "opacity-60" : ""}`}
+        onClick={handleCreate}
+      >
+        {saving ? "Criando..." : "Criar evento"}
+      </Button>
+    </div>
+  );
+}

@@ -1,26 +1,82 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Background / Surface */
+  --color-mb-bg: #0e0e0f;
+  --color-mb-surface: #161618;
+  --color-mb-surface-hover: #1e1e21;
+  --color-mb-border: #2a2a2e;
+
+  /* Accent */
+  --color-mb-accent: #c9a84c;
+  --color-mb-accent-soft: oklch(0.72 0.11 85 / 0.13);
+  --color-mb-accent-mid: oklch(0.72 0.11 85 / 0.33);
+
+  /* Text */
+  --color-mb-text: #f0ede8;
+  --color-mb-text-muted: #888885;
+  --color-mb-text-faint: #444442;
+
+  /* Semantic */
+  --color-mb-green: #4caf82;
+  --color-mb-red: #e05a5a;
+  --color-mb-blue: #5a8de0;
+  --color-mb-purple: #9b72cf;
+
+  /* Font families */
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-dm-mono), "DM Mono", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ── Reset & base ─────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--color-mb-bg);
+  color: var(--color-mb-text);
+  font-family: var(--font-mono);
+}
+
+/* ── Scrollbar ────────────────────────────────────── */
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-mb-border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-mb-text-faint);
+}
+
+/* ── Focus ring ───────────────────────────────────── */
+
+:focus-visible {
+  outline: 2px solid var(--color-mb-accent);
+  outline-offset: 2px;
+}
+
+/* ── Inputs ───────────────────────────────────────── */
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-mb-text-faint);
 }
