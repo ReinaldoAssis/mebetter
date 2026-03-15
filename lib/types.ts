@@ -75,7 +75,7 @@ export interface EventWithStats extends DbEvent {
 }
 
 export interface LogWithDetails extends DbLog {
-  event: DbEvent;
+  event: EventWithFields;
   log_values: (DbLogValue & { field: DbEventField })[];
 }
 

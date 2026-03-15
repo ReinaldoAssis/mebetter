@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Plus, ClipboardList, CircleDot, Settings } from "lucide-react";
+import { LayoutDashboard, ClipboardList, CircleDot, Settings } from "lucide-react";
 import { clsx } from "clsx";
 
 const navItems = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Log Evento", href: "/log", icon: Plus },
   { label: "Formulários", href: "/formularios", icon: ClipboardList },
   { label: "Eventos", href: "/eventos", icon: CircleDot },
   { label: "Config", href: "/configuracoes", icon: Settings },

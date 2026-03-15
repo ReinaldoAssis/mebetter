@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Label, Tag, Pill, BackButton, TextInput, Button } from "@/components/ui";
+import { Card, Label, Tag, Pill, BackButton, TextInput, Button, EventIcon } from "@/components/ui";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { getEvents } from "@/lib/actions/events";
 import { createLog } from "@/lib/actions/logs";
 import type { EventWithFields, DbEventField } from "@/lib/types";
 
-export default function LogEventoPage() {
+export default function NovoLogPage() {
+  const router = useRouter();
   const [events, setEvents] = useState<EventWithFields[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<EventWithFields | null>(null);
@@ -37,7 +39,6 @@ export default function LogEventoPage() {
   const handleSave = async () => {
     if (!selected) return;
 
-    // Validate required fields
     const missing = selected.event_fields.filter(
       (f) => f.required && !fieldValues[f.id]?.trim()
     );
@@ -79,9 +80,8 @@ export default function LogEventoPage() {
     } else {
       setSuccess(true);
       setTimeout(() => {
-        setSelected(null);
-        setSuccess(false);
-      }, 1200);
+        router.push("/eventos");
+      }, 900);
     }
   };
 
@@ -136,10 +136,10 @@ export default function LogEventoPage() {
           field.field_type === "Número"
             ? "number"
             : field.field_type === "Hora"
-            ? "time"
-            : field.field_type === "Data"
-            ? "date"
-            : "text"
+              ? "time"
+              : field.field_type === "Data"
+                ? "date"
+                : "text"
         }
       />
     );
@@ -150,7 +150,7 @@ export default function LogEventoPage() {
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2.5">
           <BackButton onClick={() => setSelected(null)} />
-          <span className="text-xl">{selected.icon}</span>
+          <EventIcon icon={selected.icon} iconUrl={selected.icon_url} size="lg" />
           <span className="font-serif text-lg font-bold text-mb-text">
             {selected.name}
           </span>
@@ -166,7 +166,7 @@ export default function LogEventoPage() {
           <div key={field.id}>
             <div className="mb-1.5 flex items-center gap-1.5">
               <Label size="sm">{field.label}</Label>
-              {field.required && <Tag variant="accent">obrigatório</Tag>}
+              {field.required && <Tag variant="accent">obrigatorio</Tag>}
             </div>
             {renderFieldInput(field)}
           </div>
@@ -211,9 +211,12 @@ export default function LogEventoPage() {
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
-        <div>
-          <h1 className="font-serif text-xl font-bold text-mb-text">Logar Evento</h1>
-          <Label>Carregando eventos...</Label>
+        <div className="flex items-center gap-2.5">
+          <BackButton onClick={() => router.push("/eventos")} />
+          <div>
+            <h1 className="font-serif text-xl font-bold text-mb-text">Novo Log</h1>
+            <Label>Carregando eventos...</Label>
+          </div>
         </div>
       </div>
     );
@@ -221,11 +224,14 @@ export default function LogEventoPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="font-serif text-xl font-bold text-mb-text">
-          Logar Evento
-        </h1>
-        <Label>Selecione o evento para registrar</Label>
+      <div className="flex items-center gap-2.5">
+        <BackButton onClick={() => router.push("/eventos")} />
+        <div>
+          <h1 className="font-serif text-xl font-bold text-mb-text">
+            Novo Log
+          </h1>
+          <Label>Selecione o evento para registrar</Label>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -241,14 +247,14 @@ export default function LogEventoPage() {
             onClick={() => handleSelect(ev)}
             className="flex items-center gap-3.5"
           >
-            <span className="text-[22px]">{ev.icon}</span>
+            <EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="lg" />
             <div className="flex-1">
               <div className="text-[15px] font-semibold text-mb-text">
                 {ev.name}
               </div>
               <Label>
                 {ev.event_fields.length} campos ·{" "}
-                {ev.event_fields.filter((f) => f.required).length} obrigatórios
+                {ev.event_fields.filter((f) => f.required).length} obrigatorios
               </Label>
             </div>
             <div
@@ -266,7 +272,7 @@ export default function LogEventoPage() {
             href="/eventos/novo"
             className="flex w-full items-center gap-3.5 no-underline"
           >
-            <span className="text-[22px] text-mb-text-faint">＋</span>
+            <span className="text-[22px] text-mb-text-faint">+</span>
             <Label>Criar novo evento</Label>
           </Link>
         </Card>

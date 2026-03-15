@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Label, Tag, Pill, Button, TextInput, BackButton, EventIcon } from "@/components/ui";
+import { Card, Label, Tag, Pill, Button, TextInput, EventIcon } from "@/components/ui";
 import { Sparkline } from "@/components/charts";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -23,7 +23,7 @@ function LogEditor({
   onSaved: () => void;
 }) {
   // Build field values from existing log values
-  const fields: DbEventField[] = (log.event as unknown as { event_fields?: DbEventField[] }).event_fields ?? [];
+  const fields: DbEventField[] = log.event.event_fields ?? [];
   const initialValues: Record<string, string> = {};
   for (const lv of log.log_values) {
     initialValues[lv.field_id] = lv.value;

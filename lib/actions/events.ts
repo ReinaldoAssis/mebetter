@@ -183,7 +183,6 @@ export async function createEvent(input: CreateEventInput) {
   }
 
   revalidatePath("/eventos");
-  revalidatePath("/log");
   revalidatePath("/");
   return { data: event as DbEvent };
 }
@@ -195,7 +194,6 @@ export async function deleteEvent(eventId: string) {
   const { error } = await supabase.from("events").delete().eq("id", eventId);
   if (error) return { error: error.message };
   revalidatePath("/eventos");
-  revalidatePath("/log");
   revalidatePath("/");
   return { data: true };
 }
@@ -270,7 +268,6 @@ export async function updateEvent(input: UpdateEventInput) {
   }
 
   revalidatePath("/eventos");
-  revalidatePath("/log");
   revalidatePath("/");
   return { data: { version: newVersion } };
 }

@@ -6,17 +6,20 @@ import { MiniBar } from "@/components/charts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getEventsWithStats, deleteEvent } from "@/lib/actions/events";
+import { getRecentLogs } from "@/lib/actions/logs";
 import { timeAgo, colorToVariant } from "@/lib/utils";
-import type { EventWithStats } from "@/lib/types";
+import type { EventWithStats, LogWithDetails } from "@/lib/types";
 
 export default function EventosPage() {
   const router = useRouter();
   const [events, setEvents] = useState<EventWithStats[]>([]);
+  const [recentLogs, setRecentLogs] = useState<LogWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getEventsWithStats().then((data) => {
-      setEvents(data);
+    Promise.all([getEventsWithStats(), getRecentLogs(5)]).then(([eventsData, logsData]) => {
+      setEvents(eventsData);
+      setRecentLogs(logsData);
       setLoading(false);
     });
   }, []);
@@ -30,18 +33,67 @@ export default function EventosPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Meus Eventos"
+        title="Eventos"
         subtitle={
           loading
             ? "Carregando..."
-            : `${events.length} evento${events.length !== 1 ? "s" : ""} criado${events.length !== 1 ? "s" : ""}`
+            : `${recentLogs.length} logs recentes · ${events.length} evento${events.length !== 1 ? "s" : ""}`
         }
         action={
-          <Link href="/eventos/novo">
-            <Button size="sm">+ Novo</Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/eventos/novo-log">
+              <Button size="sm">+ Novo Log</Button>
+            </Link>
+            <Link href="/eventos/novo">
+              <Button size="sm" variant="outline">+ Evento</Button>
+            </Link>
+          </div>
         }
       />
+
+      <Card>
+        <div className="mb-3 flex items-center justify-between">
+          <Label size="sm">Logs recentes</Label>
+          <Link
+            href="/eventos/historico"
+            className="font-mono text-[10px] uppercase tracking-widest text-mb-accent no-underline hover:underline"
+          >
+            ver historico →
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="py-3 text-sm text-mb-text-muted">Carregando logs...</div>
+        ) : recentLogs.length === 0 ? (
+          <div className="py-3 text-sm text-mb-text-muted">Nenhum log registrado ainda.</div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {recentLogs.map((log) => (
+              <div key={log.id} className="rounded-lg border border-mb-border bg-mb-surface-hover px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-mb-text">
+                    <EventIcon icon={log.event.icon} iconUrl={log.event.icon_url} size="sm" />
+                    {log.event.name}
+                  </div>
+                  <Label>{timeAgo(log.logged_at)}</Label>
+                </div>
+                {log.log_values.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {log.log_values.slice(0, 2).map((lv) => (
+                      <Tag key={lv.id} variant={colorToVariant(log.event.color)}>
+                        {lv.field?.label}: {lv.value}
+                      </Tag>
+                    ))}
+                    {log.log_values.length > 2 && (
+                      <Tag variant="faint">+{log.log_values.length - 2} valores</Tag>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {!loading && events.length === 0 && (
         <Card className="text-center">
@@ -114,6 +166,14 @@ export default function EventosPage() {
           )}
         </Card>
       ))}
+
+      {!loading && events.length > 0 && (
+        <Link href="/eventos/novo" className="no-underline">
+          <Card dashed className="flex min-h-[84px] items-center justify-center opacity-70">
+            <Label size="sm">+ Criar mais eventos</Label>
+          </Card>
+        </Link>
+      )}
     </div>
   );
 }

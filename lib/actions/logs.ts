@@ -49,7 +49,6 @@ export async function createLog(input: CreateLogInput) {
   }
 
   revalidatePath("/");
-  revalidatePath("/log");
   revalidatePath("/eventos");
   return { data: log };
 }
@@ -68,7 +67,7 @@ export async function getRecentLogs(limit = 10): Promise<LogWithDetails[]> {
     .select(
       `
       *,
-      event:events(*),
+      event:events(*, event_fields(*)),
       log_values(
         *,
         field:event_fields(*)
