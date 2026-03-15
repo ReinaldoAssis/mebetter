@@ -61,6 +61,49 @@ export interface DbFormResponse {
   answered_at: string;
 }
 
+export type AnalysisChartType = "line" | "bar" | "donut" | "scatter" | "area";
+export type AnalysisMode = "preset" | "custom";
+
+export interface DbDashboardAnalysis {
+  id: string;
+  user_id: string;
+  name: string;
+  mode: AnalysisMode;
+  chart_type: AnalysisChartType;
+  preset_key: string | null;
+  field_id: string | null;
+  scope_event_ids: string[];
+  custom_js: string | null;
+  custom_params: Record<string, unknown>;
+  time_range: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalyticsRecord {
+  log_id: string;
+  logged_at: string;
+  event_id: string;
+  event_name: string;
+  event_color: string;
+  event_icon: string;
+  field_values: Record<string, string>;
+  field_labels: Record<string, string>;
+}
+
+export interface AnalyticsSeries {
+  name: string;
+  points: { x: string; y: number }[];
+}
+
+export interface AnalyticsExecutionResult {
+  chartType: AnalysisChartType;
+  title?: string;
+  series: AnalyticsSeries[];
+}
+
 /* ── Joined / enriched types used in the UI ────────────── */
 
 export interface EventWithFields extends DbEvent {

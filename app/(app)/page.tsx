@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Card, Label, Tag, Pill, Button, TextInput, EventIcon, Skeleton } from "@/components/ui";
 import { Sparkline } from "@/components/charts";
+import { AnalyticsSection } from "@/components/analytics/analytics-section";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { getStreak, getTotalLogCount, getDailyLogCounts, getRecentLogs, deleteLog, updateLog } from "@/lib/actions/logs";
@@ -424,6 +425,8 @@ export default function DashboardPage() {
               </Card>
             </Link>
           </div>
+
+          <AnalyticsSection period={period} />
 
           {/* Recent logs */}
           <div>
