@@ -3,14 +3,15 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Label, Pill, TextInput } from "@/components/ui";
 import { getEvents } from "@/lib/actions/events";
-import { createDashboardAnalysis } from "@/lib/actions/analytics";
+import { createDashboardAnalysis, updateDashboardAnalysis } from "@/lib/actions/analytics";
 import { ANALYSIS_PRESETS } from "@/lib/analytics/presets";
 import { useLocalFirstData } from "@/hooks/use-local-first-data";
-import type { AnalysisChartType, AnalysisMode, EventWithFields } from "@/lib/types";
+import type { AnalysisChartType, AnalysisMode, DbDashboardAnalysis, EventWithFields } from "@/lib/types";
 
 interface AnalysisBuilderProps {
-  onCreated: () => void;
+  onSaved: () => void;
   onCancel: () => void;
+  initialAnalysis?: DbDashboardAnalysis | null;
 }
 
 const chartTypes: AnalysisChartType[] = ["line", "bar", "donut", "scatter", "area"];
@@ -31,15 +32,17 @@ return {
   series: [{ name: "Registros", points }],
 };`;
 
-export function AnalysisBuilder({ onCreated, onCancel }: AnalysisBuilderProps) {
-  const [name, setName] = useState("Nova análise");
-  const [mode, setMode] = useState<AnalysisMode>("preset");
-  const [chartType, setChartType] = useState<AnalysisChartType>("line");
-  const [presetKey, setPresetKey] = useState("logs_per_day");
-  const [timeRange, setTimeRange] = useState("30d");
-  const [selectedEventIds, setSelectedEventIds] = useState<string[]>([]);
-  const [fieldId, setFieldId] = useState<string>("");
-  const [customJs, setCustomJs] = useState(customTemplate);
+export function AnalysisBuilder({ onSaved, onCancel, initialAnalysis = null }: AnalysisBuilderProps) {
+  const isEdit = Boolean(initialAnalysis);
+
+  const [name, setName] = useState(initialAnalysis?.name ?? "Nova análise");
+  const [mode, setMode] = useState<AnalysisMode>(initialAnalysis?.mode ?? "preset");
+  const [chartType, setChartType] = useState<AnalysisChartType>(initialAnalysis?.chart_type ?? "line");
+  const [presetKey, setPresetKey] = useState(initialAnalysis?.preset_key ?? "logs_per_day");
+  const [timeRange, setTimeRange] = useState(initialAnalysis?.time_range ?? "30d");
+  const [selectedEventIds, setSelectedEventIds] = useState<string[]>(initialAnalysis?.scope_event_ids ?? []);
+  const [fieldId, setFieldId] = useState<string>(initialAnalysis?.field_id ?? "");
+  const [customJs, setCustomJs] = useState(initialAnalysis?.custom_js ?? customTemplate);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -94,7 +97,7 @@ export function AnalysisBuilder({ onCreated, onCancel }: AnalysisBuilderProps) {
 
     setSaving(true);
 
-    const result = await createDashboardAnalysis({
+    const payload = {
       name: name.trim(),
       mode,
       chart_type: chartType,
@@ -103,7 +106,11 @@ export function AnalysisBuilder({ onCreated, onCancel }: AnalysisBuilderProps) {
       scope_event_ids: selectedEventIds,
       custom_js: mode === "custom" ? customJs : null,
       time_range: timeRange,
-    });
+    };
+
+    const result = isEdit && initialAnalysis
+      ? await updateDashboardAnalysis({ id: initialAnalysis.id, ...payload })
+      : await createDashboardAnalysis(payload);
 
     setSaving(false);
 
@@ -112,13 +119,13 @@ export function AnalysisBuilder({ onCreated, onCancel }: AnalysisBuilderProps) {
       return;
     }
 
-    onCreated();
+    onSaved();
   };
 
   return (
     <Card className="border-mb-accent/30">
       <div className="mb-2 flex items-center justify-between">
-        <div className="text-sm font-semibold text-mb-text">Novo gráfico de análise</div>
+        <div className="text-sm font-semibold text-mb-text">{isEdit ? "Editar gráfico" : "Novo gráfico de análise"}</div>
         <button
           onClick={onCancel}
           className="cursor-pointer border-none bg-transparent text-xs text-mb-text-muted hover:text-mb-text"
@@ -237,7 +244,7 @@ export function AnalysisBuilder({ onCreated, onCancel }: AnalysisBuilderProps) {
         {error && <div className="rounded-lg border border-mb-red/30 bg-mb-red/10 px-3 py-2 text-xs text-mb-red">{error}</div>}
 
         <div className="flex gap-2">
-          <Button onClick={handleSave} disabled={saving}>{saving ? "Salvando..." : "Salvar análise"}</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? "Salvando..." : isEdit ? "Salvar alterações" : "Salvar análise"}</Button>
           <Button variant="outline" onClick={onCancel}>Cancelar</Button>
         </div>
       </div>

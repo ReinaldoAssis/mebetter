@@ -1,18 +1,23 @@
-function validateResult(payload, fallbackChartType, fallbackTitle) {
+function validateResult(payload, fallbackChartType, fallbackTitle, limits) {
   if (!payload || typeof payload !== "object") {
     throw new Error("Resultado inválido: esperado objeto");
   }
 
   const chartType = payload.chartType || fallbackChartType;
-  const title = payload.title || fallbackTitle;
+  const titleRaw = payload.title || fallbackTitle;
+  const title = String(titleRaw).slice(0, limits.maxTitleLength);
   const series = Array.isArray(payload.series) ? payload.series : null;
 
   if (!series) {
     throw new Error("Resultado inválido: 'series' deve ser um array");
   }
 
+  if (series.length > limits.maxSeries) {
+    throw new Error(`Resultado inválido: máximo de ${limits.maxSeries} séries`);
+  }
+
   const safeSeries = series.map((s, index) => {
-    const points = Array.isArray(s.points) ? s.points : [];
+    const points = (Array.isArray(s.points) ? s.points : []).slice(0, limits.maxPointsPerSeries);
     return {
       name: typeof s.name === "string" && s.name.trim() ? s.name : `Serie ${index + 1}`,
       points: points
@@ -33,7 +38,7 @@ function validateResult(payload, fallbackChartType, fallbackTitle) {
 
 self.onmessage = (event) => {
   try {
-    const { code, records, params, chartType, title } = event.data || {};
+    const { code, records, params, chartType, title, limits } = event.data || {};
 
     if (typeof code !== "string" || !code.trim()) {
       throw new Error("Código JS não informado");
@@ -42,6 +47,12 @@ self.onmessage = (event) => {
     if (!Array.isArray(records)) {
       throw new Error("Registros inválidos para análise");
     }
+
+    const safeLimits = {
+      maxSeries: Number(limits?.maxSeries ?? 50),
+      maxPointsPerSeries: Number(limits?.maxPointsPerSeries ?? 1000),
+      maxTitleLength: Number(limits?.maxTitleLength ?? 200),
+    };
 
     const helpers = {
       groupByDay(items) {
@@ -73,12 +84,12 @@ self.onmessage = (event) => {
       "records",
       "helpers",
       "params",
-      '"use strict"; const window=undefined, document=undefined, fetch=undefined, XMLHttpRequest=undefined, WebSocket=undefined, importScripts=undefined, self=undefined, globalThis=undefined;\n' +
+      '"use strict"; const window=undefined, document=undefined, fetch=undefined, XMLHttpRequest=undefined, WebSocket=undefined, importScripts=undefined, self=undefined, globalThis=undefined, Function=undefined, eval=undefined, constructor=undefined, __proto__=undefined, prototype=undefined, navigator=undefined, localStorage=undefined, sessionStorage=undefined, indexedDB=undefined;\n' +
         code
     );
 
     const result = userFn(records, helpers, params || {});
-    const valid = validateResult(result, chartType, title);
+    const valid = validateResult(result, chartType, title, safeLimits);
 
     self.postMessage({ ok: true, result: valid });
   } catch (error) {

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { Card, Label, Tag, Button, TextInput, PageHeader, Pill } from "@/components/ui";
+import { exportAllEventsCsv, exportAllEventsJson } from "@/lib/actions/export";
 import type { User } from "@supabase/supabase-js";
 
 export default function ConfiguracoesPage() {
@@ -22,6 +23,18 @@ export default function ConfiguracoesPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [exportingType, setExportingType] = useState<"csv" | "json" | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
+  const downloadText = (content: string, fileName: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     const getUser = async () => {
@@ -78,6 +91,32 @@ export default function ConfiguracoesPage() {
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
+  };
+
+  const handleExportAllCsv = async () => {
+    setExportingType("csv");
+    setExportMessage(null);
+    const result = await exportAllEventsCsv();
+    setExportingType(null);
+    if ("error" in result) {
+      setExportMessage(`Erro ao exportar CSV: ${result.error}`);
+      return;
+    }
+    downloadText(result.content, result.fileName, "text/csv;charset=utf-8");
+    setExportMessage("CSV global exportado com sucesso.");
+  };
+
+  const handleExportAllJson = async () => {
+    setExportingType("json");
+    setExportMessage(null);
+    const result = await exportAllEventsJson();
+    setExportingType(null);
+    if ("error" in result) {
+      setExportMessage(`Erro ao exportar JSON: ${result.error}`);
+      return;
+    }
+    downloadText(result.content, result.fileName, "application/json;charset=utf-8");
+    setExportMessage("JSON global exportado com sucesso.");
   };
 
   if (loading) {
@@ -243,6 +282,35 @@ export default function ConfiguracoesPage() {
               <Pill label="Sistema" onClick={() => {}} />
             </div>
           </div>
+        </div>
+      </Card>
+
+      {/* Danger zone */}
+      <Card>
+        <Label size="sm" className="mb-3 block">
+          Data & Export
+        </Label>
+        <div className="flex flex-col gap-2.5">
+          <div className="text-sm text-mb-text-muted">
+            Exporte dados para depuração local em CSV único ou JSON estruturado.
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleExportAllCsv} disabled={exportingType !== null}>
+              {exportingType === "csv" ? "Exportando CSV..." : "Exportar todos (CSV)"}
+            </Button>
+            <Button variant="outline" onClick={handleExportAllJson} disabled={exportingType !== null}>
+              {exportingType === "json" ? "Exportando JSON..." : "Exportar todos (JSON)"}
+            </Button>
+          </div>
+          {exportMessage && (
+            <div className={`rounded-lg border px-3 py-2 text-xs ${
+              exportMessage.startsWith("Erro")
+                ? "border-mb-red/30 bg-mb-red/10 text-mb-red"
+                : "border-mb-green/30 bg-mb-green/10 text-mb-green"
+            }`}>
+              {exportMessage}
+            </div>
+          )}
         </div>
       </Card>
 

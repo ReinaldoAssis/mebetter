@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { validateCustomJsCode } from "@/lib/analytics/safety";
 import type { AnalyticsRecord, DbDashboardAnalysis } from "@/lib/types";
 
 function periodToDays(period: string): number {
@@ -52,6 +53,11 @@ export async function createDashboardAnalysis(input: CreateDashboardAnalysisInpu
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not authenticated" };
+
+  if (input.mode === "custom") {
+    const validation = validateCustomJsCode(input.custom_js ?? "");
+    if (validation) return { error: validation };
+  }
 
   const { count } = await supabase
     .from("dashboard_analyses")
@@ -105,6 +111,23 @@ export async function updateDashboardAnalysis(input: UpdateDashboardAnalysisInpu
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not authenticated" };
+
+  const { data: currentAnalysis } = await supabase
+    .from("dashboard_analyses")
+    .select("mode, custom_js")
+    .eq("id", input.id)
+    .eq("user_id", user.id)
+    .single();
+
+  const nextMode = input.mode ?? currentAnalysis?.mode ?? "preset";
+  if (nextMode === "custom") {
+    const jsToValidate =
+      typeof input.custom_js !== "undefined"
+        ? input.custom_js ?? ""
+        : currentAnalysis?.custom_js ?? "";
+    const validation = validateCustomJsCode(jsToValidate);
+    if (validation) return { error: validation };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_at: new Date().toISOString(),

@@ -13,9 +13,10 @@ interface AnalysisCardProps {
   analysis: DbDashboardAnalysis;
   period: string;
   onRefresh: () => void;
+  onEdit: (analysis: DbDashboardAnalysis) => void;
 }
 
-export function AnalysisCard({ analysis, period, onRefresh }: AnalysisCardProps) {
+export function AnalysisCard({ analysis, period, onRefresh, onEdit }: AnalysisCardProps) {
   const {
     data: records,
     isLoading,
@@ -79,6 +80,13 @@ export function AnalysisCard({ analysis, period, onRefresh }: AnalysisCardProps)
         </div>
         <div className="flex items-center gap-2">
           <Tag variant="muted">{analysis.chart_type}</Tag>
+          <button
+            onClick={() => onEdit(analysis)}
+            className="cursor-pointer rounded border-none bg-transparent px-1.5 py-1 text-xs text-mb-text-muted hover:bg-mb-surface-hover hover:text-mb-accent"
+            title="Editar análise"
+          >
+            ✎
+          </button>
           <button
             onClick={handleDelete}
             className="cursor-pointer rounded border-none bg-transparent px-1.5 py-1 text-xs text-mb-text-muted hover:bg-mb-surface-hover hover:text-mb-red"

@@ -15,6 +15,7 @@ interface AnalyticsSectionProps {
 export function AnalyticsSection({ period }: AnalyticsSectionProps) {
   const [expanded, setExpanded] = useState(true);
   const [showBuilder, setShowBuilder] = useState(false);
+  const [editingAnalysis, setEditingAnalysis] = useState<DbDashboardAnalysis | null>(null);
 
   const {
     data: analyses,
@@ -45,11 +46,16 @@ export function AnalyticsSection({ period }: AnalyticsSectionProps) {
         </div>
       </div>
 
-      {showBuilder && (
+      {(showBuilder || editingAnalysis) && (
         <AnalysisBuilder
-          onCancel={() => setShowBuilder(false)}
-          onCreated={() => {
+          initialAnalysis={editingAnalysis}
+          onCancel={() => {
             setShowBuilder(false);
+            setEditingAnalysis(null);
+          }}
+          onSaved={() => {
+            setShowBuilder(false);
+            setEditingAnalysis(null);
             void refresh();
           }}
         />
@@ -70,7 +76,16 @@ export function AnalyticsSection({ period }: AnalyticsSectionProps) {
           ) : (
             <div className="grid grid-cols-1 gap-3">
               {analyses.map((analysis) => (
-                <AnalysisCard key={analysis.id} analysis={analysis} period={period} onRefresh={() => void refresh()} />
+                <AnalysisCard
+                  key={analysis.id}
+                  analysis={analysis}
+                  period={period}
+                  onRefresh={() => void refresh()}
+                  onEdit={(item) => {
+                    setEditingAnalysis(item);
+                    setShowBuilder(false);
+                  }}
+                />
               ))}
             </div>
           )}

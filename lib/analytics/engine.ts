@@ -10,6 +10,19 @@ function dayKey(isoDate: string): string {
 
 function parseNumberValue(raw: string | undefined): number {
   if (!raw) return 0;
+
+  const normalizedRaw = raw.trim().toLowerCase();
+  if (normalizedRaw === "sim") return 1;
+  if (normalizedRaw === "não" || normalizedRaw === "nao") return 0;
+
+  // Treat hour values (HH:mm) as decimal hours for trend analysis.
+  if (/^\d{1,2}:\d{2}$/.test(normalizedRaw)) {
+    const [h, m] = normalizedRaw.split(":").map((n) => Number(n));
+    if (Number.isFinite(h) && Number.isFinite(m)) {
+      return h + m / 60;
+    }
+  }
+
   const normalized = raw.replace(",", ".");
   const num = Number(normalized);
   return Number.isFinite(num) ? num : 0;

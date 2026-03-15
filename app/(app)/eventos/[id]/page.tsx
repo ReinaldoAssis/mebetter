@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Card, Label, Tag, Pill, TextInput, Button, BackButton, EventIcon } from "@/components/ui";
 import { useRouter, useParams } from "next/navigation";
 import { getEvent, updateEvent, deleteEvent } from "@/lib/actions/events";
+import { exportSingleEventCsv } from "@/lib/actions/export";
 import { eventColorPalette } from "@/lib/utils";
 import type { EventWithFields } from "@/lib/types";
 
@@ -40,7 +41,19 @@ export default function EditEventoPage() {
   const [selectedColor, setSelectedColor] = useState<string>(eventColorPalette[0].hex);
   const [fields, setFields] = useState<Field[]>([]);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
+  const downloadText = (content: string, fileName: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     getEvent(eventId).then((ev) => {
@@ -131,6 +144,22 @@ export default function EditEventoPage() {
     router.push("/eventos");
   };
 
+  const handleExportCsv = async () => {
+    setExporting(true);
+    setExportMessage(null);
+
+    const result = await exportSingleEventCsv(eventId);
+    setExporting(false);
+
+    if ("error" in result) {
+      setExportMessage(`Erro ao exportar: ${result.error}`);
+      return;
+    }
+
+    downloadText(result.content, result.fileName, "text/csv;charset=utf-8");
+    setExportMessage("CSV exportado com sucesso.");
+  };
+
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
@@ -157,7 +186,20 @@ export default function EditEventoPage() {
           </div>
           <Label>Alterações incrementam a versão</Label>
         </div>
+        <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={exporting}>
+          {exporting ? "Exportando..." : "Exportar CSV"}
+        </Button>
       </div>
+
+      {exportMessage && (
+        <div className={`rounded-lg border px-3 py-2 text-xs ${
+          exportMessage.startsWith("Erro")
+            ? "border-mb-red/30 bg-mb-red/10 text-mb-red"
+            : "border-mb-green/30 bg-mb-green/10 text-mb-green"
+        }`}>
+          {exportMessage}
+        </div>
+      )}
 
       {/* Event name & icon */}
       <Card>

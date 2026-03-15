@@ -1,5 +1,6 @@
 "use client";
 
+import { ANALYTICS_WORKER_LIMITS, validateCustomJsCode } from "@/lib/analytics/safety";
 import type { AnalyticsExecutionResult, AnalyticsRecord, DbDashboardAnalysis } from "@/lib/types";
 
 interface WorkerResponse {
@@ -15,6 +16,11 @@ export async function runCustomAnalysisInWorker(
   const code = analysis.custom_js?.trim();
   if (!code) throw new Error("Função JS vazia");
 
+  const validation = validateCustomJsCode(code);
+  if (validation) throw new Error(validation);
+
+  const safeRecords = records.slice(0, 5000);
+
   if (typeof window === "undefined") {
     throw new Error("Execução custom disponível apenas no cliente");
   }
@@ -24,8 +30,8 @@ export async function runCustomAnalysisInWorker(
   return await new Promise<AnalyticsExecutionResult>((resolve, reject) => {
     const timeout = window.setTimeout(() => {
       worker.terminate();
-      reject(new Error("Tempo limite excedido na função custom (500ms)"));
-    }, 500);
+      reject(new Error(`Tempo limite excedido na função custom (${ANALYTICS_WORKER_LIMITS.timeoutMs}ms)`));
+    }, ANALYTICS_WORKER_LIMITS.timeoutMs);
 
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       window.clearTimeout(timeout);
@@ -47,8 +53,9 @@ export async function runCustomAnalysisInWorker(
       chartType: analysis.chart_type,
       title: analysis.name,
       code,
-      records,
+      records: safeRecords,
       params: analysis.custom_params ?? {},
+      limits: ANALYTICS_WORKER_LIMITS,
     });
   });
 }
