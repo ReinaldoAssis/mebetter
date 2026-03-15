@@ -3,6 +3,34 @@
 import { clsx } from "clsx";
 import { type ReactNode } from "react";
 
+/* ── EventIcon ────────────────────────────────────── */
+
+interface EventIconProps {
+  icon: string;
+  iconUrl?: string | null;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}
+
+const iconSizes = { sm: "text-base w-6 h-6", md: "text-lg w-8 h-8", lg: "text-xl w-10 h-10" };
+const imgSizes = { sm: 18, md: 24, lg: 32 };
+
+export function EventIcon({ icon, iconUrl, size = "md", className }: EventIconProps) {
+  if (iconUrl) {
+    return (
+      <img
+        src={iconUrl}
+        alt=""
+        width={imgSizes[size]}
+        height={imgSizes[size]}
+        className={clsx("rounded object-cover", iconSizes[size], className)}
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return <span className={clsx(iconSizes[size], "flex-shrink-0 text-center leading-none flex items-center justify-center", className)}>{icon}</span>;
+}
+
 /* ── Label ────────────────────────────────────────── */
 
 interface LabelProps {

@@ -214,3 +214,49 @@ export async function deleteLog(logId: string) {
   revalidatePath("/eventos");
   return { data: true };
 }
+
+/* ── Update log values ───────────────────────────────── */
+
+interface UpdateLogInput {
+  log_id: string;
+  logged_at?: string;
+  values: { field_id: string; value: string }[];
+}
+
+export async function updateLog(input: UpdateLogInput) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated" };
+
+  // Optionally update logged_at
+  if (input.logged_at) {
+    const { error: logErr } = await supabase
+      .from("logs")
+      .update({ logged_at: input.logged_at })
+      .eq("id", input.log_id)
+      .eq("user_id", user.id);
+    if (logErr) return { error: logErr.message };
+  }
+
+  // Delete existing values and re-insert
+  await supabase.from("log_values").delete().eq("log_id", input.log_id);
+
+  const rows = input.values
+    .filter((v) => v.value.trim() !== "")
+    .map((v) => ({
+      log_id: input.log_id,
+      field_id: v.field_id,
+      value: v.value,
+    }));
+
+  if (rows.length > 0) {
+    const { error: valErr } = await supabase.from("log_values").insert(rows);
+    if (valErr) return { error: valErr.message };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/eventos");
+  return { data: true };
+}

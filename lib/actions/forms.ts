@@ -186,6 +186,101 @@ export async function deleteForm(formId: string) {
   return { data: true };
 }
 
+/* ── Update form ─────────────────────────────────────── */
+
+interface UpdateFormInput {
+  id: string;
+  name: string;
+  icon: string;
+  frequency: string;
+  event_ids: string[];
+}
+
+export async function updateForm(input: UpdateFormInput) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated" };
+
+  const { error: formErr } = await supabase
+    .from("forms")
+    .update({
+      name: input.name,
+      icon: input.icon,
+      frequency: input.frequency,
+    })
+    .eq("id", input.id)
+    .eq("user_id", user.id);
+
+  if (formErr) return { error: formErr.message };
+
+  // Delete existing form_events and re-insert
+  await supabase.from("form_events").delete().eq("form_id", input.id);
+
+  if (input.event_ids.length > 0) {
+    const rows = input.event_ids.map((eid, i) => ({
+      form_id: input.id,
+      event_id: eid,
+      sort_order: i,
+    }));
+
+    const { error: feErr } = await supabase.from("form_events").insert(rows);
+    if (feErr) return { error: feErr.message };
+  }
+
+  revalidatePath("/formularios");
+  revalidatePath("/");
+  return { data: true };
+}
+
+/* ── Get single form ─────────────────────────────────── */
+
+export async function getForm(formId: string): Promise<FormWithEvents | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: form, error } = await supabase
+    .from("forms")
+    .select(`
+      *,
+      form_events(
+        *,
+        event:events(
+          *,
+          event_fields(*)
+        )
+      )
+    `)
+    .eq("id", formId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (error || !form) return null;
+
+  const sortedFormEvents = (form.form_events ?? [])
+    .sort((a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order)
+    .map((fe: { event?: { event_fields?: DbEventField[] }; [key: string]: unknown }) => ({
+      ...fe,
+      event: {
+        ...fe.event,
+        event_fields: (fe.event?.event_fields ?? []).sort(
+          (a: DbEventField, b: DbEventField) => a.sort_order - b.sort_order
+        ),
+      },
+    }));
+
+  return {
+    ...form,
+    form_events: sortedFormEvents,
+    streak: 0,
+    last_answered_at: null,
+  } as FormWithEvents;
+}
+
 /* ── Check unanswered forms today ────────────────────── */
 
 export async function getUnansweredFormsToday(): Promise<

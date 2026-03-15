@@ -7,7 +7,9 @@ export interface DbEvent {
   user_id: string;
   name: string;
   icon: string;
+  icon_url: string | null;
   color: string;
+  version: number;
   created_at: string;
 }
 

@@ -10,7 +10,9 @@ create table public.events (
   user_id     uuid not null references auth.users(id) on delete cascade,
   name        text not null,
   icon        text not null default '📋',
+  icon_url    text,
   color       text not null default '#c9a84c',
+  version     int not null default 1,
   created_at  timestamptz not null default now()
 );
 

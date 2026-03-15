@@ -7,7 +7,12 @@ import { getEvents } from "@/lib/actions/events";
 import { createForm } from "@/lib/actions/forms";
 import type { EventWithFields } from "@/lib/types";
 
-const frequencies = ["Diário", "Semanal", "A cada 2 dias", "Sem lembrete"] as const;
+const presetFrequencies = ["Diário", "Semanal", "A cada 2 dias", "Sem lembrete", "Personalizado"] as const;
+const customUnits = ["dias", "semanas", "meses"] as const;
+
+function buildCustomFrequency(interval: number, unit: string): string {
+  return `A cada ${interval} ${unit}`;
+}
 
 export default function NovoFormularioPage() {
   const router = useRouter();
@@ -16,6 +21,9 @@ export default function NovoFormularioPage() {
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("📋");
   const [frequency, setFrequency] = useState<string>("Diário");
+  const [isCustomFreq, setIsCustomFreq] = useState(false);
+  const [customInterval, setCustomInterval] = useState(3);
+  const [customUnit, setCustomUnit] = useState<string>("dias");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +56,7 @@ export default function NovoFormularioPage() {
     const result = await createForm({
       name: name.trim(),
       icon,
-      frequency,
+      frequency: isCustomFreq ? buildCustomFrequency(customInterval, customUnit) : frequency,
       event_ids: selectedIds,
     });
 
@@ -99,15 +107,40 @@ export default function NovoFormularioPage() {
       <Card>
         <Label size="sm">Frequência / lembrete</Label>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {frequencies.map((opt) => (
+          {presetFrequencies.map((opt) => (
             <Pill
               key={opt}
               label={opt}
-              active={frequency === opt}
-              onClick={() => setFrequency(opt)}
+              active={opt === "Personalizado" ? isCustomFreq : (!isCustomFreq && frequency === opt)}
+              onClick={() => {
+                if (opt === "Personalizado") {
+                  setIsCustomFreq(true);
+                } else {
+                  setIsCustomFreq(false);
+                  setFrequency(opt);
+                }
+              }}
             />
           ))}
         </div>
+        {isCustomFreq && (
+          <div className="mt-3 flex items-center gap-2">
+            <Label size="sm">A cada</Label>
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={customInterval}
+              onChange={(e) => setCustomInterval(Math.max(1, Number(e.target.value)))}
+              className="w-16 rounded-lg border border-mb-border bg-mb-surface-hover px-2 py-1.5 text-center font-mono text-sm text-mb-text outline-none focus:border-mb-accent/50"
+            />
+            <div className="flex gap-1.5">
+              {customUnits.map((u) => (
+                <Pill key={u} label={u} active={customUnit === u} onClick={() => setCustomUnit(u)} />
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Events selection */}

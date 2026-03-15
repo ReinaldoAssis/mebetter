@@ -139,6 +139,7 @@ export async function getEvent(
 interface CreateEventInput {
   name: string;
   icon: string;
+  icon_url: string | null;
   color: string;
   fields: { label: string; field_type: string; required: boolean }[];
 }
@@ -156,6 +157,7 @@ export async function createEvent(input: CreateEventInput) {
       user_id: user.id,
       name: input.name,
       icon: input.icon,
+      ...(input.icon_url ? { icon_url: input.icon_url } : {}),
       color: input.color,
     })
     .select()
@@ -196,4 +198,79 @@ export async function deleteEvent(eventId: string) {
   revalidatePath("/log");
   revalidatePath("/");
   return { data: true };
+}
+
+/* ── Update event (increments version) ───────────────── */
+
+interface UpdateEventInput {
+  id: string;
+  name: string;
+  icon: string;
+  icon_url: string | null;
+  color: string;
+  fields: { id?: string; label: string; field_type: string; required: boolean }[];
+}
+
+export async function updateEvent(input: UpdateEventInput) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated" };
+
+  // Get current event
+  const { data: current } = await supabase
+    .from("events")
+    .select("id, version")
+    .eq("id", input.id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!current) return { error: "Evento não encontrado" };
+
+  const currentVersion = typeof current.version === "number" ? current.version : 1;
+  const newVersion = currentVersion + 1;
+
+  // Build update payload — only include columns that exist
+  const updatePayload: Record<string, unknown> = {
+    name: input.name,
+    icon: input.icon,
+    color: input.color,
+  };
+  // icon_url and version may not exist if migration hasn't run
+  updatePayload.icon_url = input.icon_url;
+  updatePayload.version = newVersion;
+
+  // Update event
+  const { error: eventErr } = await supabase
+    .from("events")
+    .update(updatePayload)
+    .eq("id", input.id)
+    .eq("user_id", user.id);
+
+  if (eventErr) return { error: eventErr.message };
+
+  // Delete existing fields and re-insert
+  await supabase.from("event_fields").delete().eq("event_id", input.id);
+
+  if (input.fields.length > 0) {
+    const fieldRows = input.fields.map((f, i) => ({
+      event_id: input.id,
+      label: f.label,
+      field_type: f.field_type,
+      required: f.required,
+      sort_order: i,
+    }));
+
+    const { error: fieldsErr } = await supabase
+      .from("event_fields")
+      .insert(fieldRows);
+
+    if (fieldsErr) return { error: fieldsErr.message };
+  }
+
+  revalidatePath("/eventos");
+  revalidatePath("/log");
+  revalidatePath("/");
+  return { data: { version: newVersion } };
 }

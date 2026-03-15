@@ -1,15 +1,112 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Label, Tag, Pill, Button } from "@/components/ui";
+import { Card, Label, Tag, Pill, Button, TextInput, BackButton, EventIcon } from "@/components/ui";
 import { Sparkline } from "@/components/charts";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { getStreak, getTotalLogCount, getDailyLogCounts, getRecentLogs } from "@/lib/actions/logs";
+import { getStreak, getTotalLogCount, getDailyLogCounts, getRecentLogs, deleteLog, updateLog } from "@/lib/actions/logs";
 import { getUnansweredFormsToday } from "@/lib/actions/forms";
 import { getEventsWithStats } from "@/lib/actions/events";
 import { timeAgo, colorToVariant } from "@/lib/utils";
-import type { LogWithDetails, EventWithStats } from "@/lib/types";
+import type { LogWithDetails, EventWithStats, DbEventField } from "@/lib/types";
+
+/* ── Inline log editor ──────────────────────────────── */
+
+function LogEditor({
+  log,
+  onClose,
+  onSaved,
+}: {
+  log: LogWithDetails;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  // Build field values from existing log values
+  const fields: DbEventField[] = (log.event as unknown as { event_fields?: DbEventField[] }).event_fields ?? [];
+  const initialValues: Record<string, string> = {};
+  for (const lv of log.log_values) {
+    initialValues[lv.field_id] = lv.value;
+  }
+
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>(initialValues);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError("");
+
+    const result = await updateLog({
+      log_id: log.id,
+      values: fields.map((f) => ({
+        field_id: f.id,
+        value: fieldValues[f.id] ?? "",
+      })),
+    });
+
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+    } else {
+      onSaved();
+    }
+  };
+
+  return (
+    <Card className="border-mb-accent/30">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <EventIcon icon={log.event.icon} iconUrl={log.event.icon_url} size="sm" />
+          <span className="text-sm font-semibold text-mb-text">{log.event.name}</span>
+        </div>
+        <button onClick={onClose} className="cursor-pointer border-none bg-transparent text-sm text-mb-text-faint hover:text-mb-text">✕</button>
+      </div>
+      <div className="flex flex-col gap-2">
+        {fields.map((field) => (
+          <div key={field.id}>
+            <Label size="sm">{field.label}</Label>
+            {field.field_type === "Escala 1-5" ? (
+              <div className="mt-1 flex gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setFieldValues((p) => ({ ...p, [field.id]: String(n) }))}
+                    className={`flex-1 cursor-pointer rounded-lg py-1.5 text-center font-mono text-[12px] transition-colors ${
+                      fieldValues[field.id] === String(n)
+                        ? "bg-mb-accent text-mb-bg"
+                        : "bg-mb-surface-hover text-mb-text-muted hover:text-mb-text"
+                    }`}
+                    style={{ border: "none" }}
+                  >{n}</button>
+                ))}
+              </div>
+            ) : field.field_type === "Sim/Não" ? (
+              <div className="mt-1 flex gap-2">
+                {["Sim", "Não"].map((opt) => (
+                  <Pill key={opt} label={opt} active={fieldValues[field.id] === opt} onClick={() => setFieldValues((p) => ({ ...p, [field.id]: opt }))} />
+                ))}
+              </div>
+            ) : (
+              <TextInput
+                placeholder={`${field.label}...`}
+                value={fieldValues[field.id] ?? ""}
+                onChange={(v) => setFieldValues((p) => ({ ...p, [field.id]: v }))}
+                type={field.field_type === "Número" ? "number" : field.field_type === "Hora" ? "time" : field.field_type === "Data" ? "date" : "text"}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      {error && <div className="mt-2 text-xs text-mb-red">{error}</div>}
+      <div className="mt-3 flex gap-2">
+        <Button size="sm" onClick={handleSave} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
+        <Button size="sm" variant="outline" onClick={onClose}>Cancelar</Button>
+      </div>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
   const [period, setPeriod] = useState("7d");
@@ -24,6 +121,9 @@ export default function DashboardPage() {
   const [unansweredForms, setUnansweredForms] = useState<{ id: string; name: string; icon: string }[]>([]);
   const [topEvents, setTopEvents] = useState<EventWithStats[]>([]);
 
+  // Edit state
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -32,9 +132,7 @@ export default function DashboardPage() {
     });
   }, []);
 
-  useEffect(() => {
-    const days = period === "7d" ? 7 : period === "30d" ? 30 : 90;
-
+  const loadData = () => {
     Promise.all([
       getStreak(),
       getTotalLogCount(),
@@ -48,11 +146,20 @@ export default function DashboardPage() {
       setSparkline(daily);
       setRecentLogs(logs);
       setUnansweredForms(forms);
-      // Show top 3 events by log count
       setTopEvents(events.sort((a, b) => b.log_count - a.log_count).slice(0, 3));
       setLoading(false);
     });
+  };
+
+  useEffect(() => {
+    loadData();
   }, [period]);
+
+  const handleDeleteLog = async (logId: string) => {
+    await deleteLog(logId);
+    setRecentLogs((prev) => prev.filter((l) => l.id !== logId));
+    setTotalLogs((prev) => prev - 1);
+  };
 
   const getGreeting = () => {
     const h = new Date().getHours();
@@ -151,7 +258,7 @@ export default function DashboardPage() {
               <Card key={ev.id}>
                 <div className="flex items-start justify-between">
                   <div>
-                    <Label>{ev.icon} {ev.name}</Label>
+                    <Label><EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="sm" className="inline mr-1" />{ev.name}</Label>
                     <div className="mt-1.5 font-serif text-[28px] leading-none text-mb-text">
                       {ev.log_count}
                     </div>
@@ -178,10 +285,7 @@ export default function DashboardPage() {
             ))}
 
             {/* Add widget slot */}
-            <Link
-              href="/eventos/novo"
-              className="no-underline"
-            >
+            <Link href="/eventos/novo" className="no-underline">
               <Card
                 dashed
                 className="flex min-h-[100px] flex-col items-center justify-center opacity-60"
@@ -208,32 +312,58 @@ export default function DashboardPage() {
                 Nenhum log registrado ainda.
               </div>
             ) : (
-              recentLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-center gap-3 border-b border-mb-border py-2.5"
-                >
-                  <div
-                    className="h-2 w-2 flex-shrink-0 rounded-full"
-                    style={{ background: log.event.color }}
+              recentLogs.map((log) =>
+                editingLogId === log.id ? (
+                  <LogEditor
+                    key={log.id}
+                    log={log}
+                    onClose={() => setEditingLogId(null)}
+                    onSaved={() => {
+                      setEditingLogId(null);
+                      loadData();
+                    }}
                   />
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-mb-text">
-                      {log.event.icon} {log.event.name}
-                    </div>
-                    {log.log_values.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1.5">
-                        {log.log_values.map((lv) => (
-                          <Tag key={lv.id} variant={colorToVariant(log.event.color)}>
-                            {lv.field?.label}: {lv.value}
-                          </Tag>
-                        ))}
+                ) : (
+                  <div
+                    key={log.id}
+                    className="group flex items-center gap-3 border-b border-mb-border py-2.5"
+                  >
+                    <div
+                      className="h-2 w-2 flex-shrink-0 rounded-full"
+                      style={{ background: log.event.color }}
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-mb-text">
+                        <EventIcon icon={log.event.icon} iconUrl={log.event.icon_url} size="sm" />
+                        {log.event.name}
                       </div>
-                    )}
+                      {log.log_values.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {log.log_values.map((lv) => (
+                            <Tag key={lv.id} variant={colorToVariant(log.event.color)}>
+                              {lv.field?.label}: {lv.value}
+                            </Tag>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <Label>{timeAgo(log.logged_at)}</Label>
+                    {/* Edit / Delete actions */}
+                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      <button
+                        onClick={() => setEditingLogId(log.id)}
+                        className="cursor-pointer rounded border-none bg-transparent px-1.5 py-1 text-xs text-mb-text-muted hover:bg-mb-surface-hover hover:text-mb-accent"
+                        title="Editar"
+                      >✎</button>
+                      <button
+                        onClick={() => handleDeleteLog(log.id)}
+                        className="cursor-pointer rounded border-none bg-transparent px-1.5 py-1 text-xs text-mb-text-muted hover:bg-mb-surface-hover hover:text-mb-red"
+                        title="Excluir"
+                      >✕</button>
+                    </div>
                   </div>
-                  <Label>{timeAgo(log.logged_at)}</Label>
-                </div>
-              ))
+                )
+              )
             )}
           </div>
         </>

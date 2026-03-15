@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card, Label, Tag, Pill, TextInput, Button, BackButton } from "@/components/ui";
+import { Card, Label, Tag, Pill, TextInput, Button, BackButton, EventIcon } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { createEvent } from "@/lib/actions/events";
 import { eventColorPalette } from "@/lib/utils";
@@ -28,6 +28,8 @@ export default function NovoEventoPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [selectedIcon, setSelectedIcon] = useState("📖");
+  const [iconUrl, setIconUrl] = useState("");
+  const [useUrlIcon, setUseUrlIcon] = useState(false);
   const [selectedColor, setSelectedColor] = useState<string>(eventColorPalette[0].hex);
   const [fields, setFields] = useState<Field[]>([
     { label: "", type: "Número", required: true },
@@ -76,6 +78,7 @@ export default function NovoEventoPage() {
     const result = await createEvent({
       name: name.trim(),
       icon: selectedIcon,
+      icon_url: useUrlIcon && iconUrl.trim() ? iconUrl.trim() : null,
       color: selectedColor,
       fields: validFields.map((f) => ({
         label: f.label.trim(),
@@ -116,22 +119,42 @@ export default function NovoEventoPage() {
           />
         </div>
         <div className="mt-3.5">
-          <Label size="sm">Ícone</Label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {iconOptions.map((ic) => (
-              <button
-                key={ic}
-                onClick={() => setSelectedIcon(ic)}
-                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border text-lg transition-colors ${
-                  selectedIcon === ic
-                    ? "border-mb-accent bg-mb-accent/[0.13]"
-                    : "border-mb-border bg-mb-surface-hover hover:border-mb-text-faint"
-                }`}
-              >
-                {ic}
-              </button>
-            ))}
+          <div className="flex items-center gap-2 mb-2">
+            <Label size="sm">Ícone</Label>
+            <div className="flex gap-1.5">
+              <Pill label="Emoji" active={!useUrlIcon} onClick={() => setUseUrlIcon(false)} />
+              <Pill label="URL" active={useUrlIcon} onClick={() => setUseUrlIcon(true)} />
+            </div>
           </div>
+
+          {useUrlIcon ? (
+            <div className="flex items-center gap-3">
+              <TextInput
+                placeholder="https://exemplo.com/icone.png"
+                value={iconUrl}
+                onChange={setIconUrl}
+              />
+              {iconUrl && (
+                <EventIcon icon="" iconUrl={iconUrl} size="lg" />
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {iconOptions.map((ic) => (
+                <button
+                  key={ic}
+                  onClick={() => setSelectedIcon(ic)}
+                  className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border text-lg transition-colors ${
+                    selectedIcon === ic
+                      ? "border-mb-accent bg-mb-accent/[0.13]"
+                      : "border-mb-border bg-mb-surface-hover hover:border-mb-text-faint"
+                  }`}
+                >
+                  {ic}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="mt-3.5">
           <Label size="sm">Cor</Label>

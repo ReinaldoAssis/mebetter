@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Card, Label, Tag, Button, PageHeader, TextInput, BackButton, Pill } from "@/components/ui";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { getForms, recordFormResponse, deleteForm } from "@/lib/actions/forms";
 import { createLog } from "@/lib/actions/logs";
 import { timeAgo, colorToVariant } from "@/lib/utils";
@@ -200,6 +201,7 @@ function FormAnswer({
 }
 
 export default function FormulariosPage() {
+  const router = useRouter();
   const [forms, setForms] = useState<FormWithEvents[]>([]);
   const [loading, setLoading] = useState(true);
   const [answering, setAnswering] = useState<string | null>(null);
@@ -276,10 +278,11 @@ export default function FormulariosPage() {
                   </Tag>
                 ))}
               </div>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {form.streak > 0 && (
                   <Tag variant="accent">🔥 {form.streak} dias</Tag>
                 )}
+                <Tag variant="muted">{form.frequency}</Tag>
                 <Tag variant="faint">
                   último: {timeAgo(form.last_answered_at)}
                 </Tag>
@@ -292,6 +295,12 @@ export default function FormulariosPage() {
               className="flex-1 cursor-pointer rounded-lg border border-mb-accent bg-transparent py-2.5 font-serif text-[13px] text-mb-accent transition-colors hover:bg-mb-accent/[0.1]"
             >
               Responder agora →
+            </button>
+            <button
+              onClick={() => router.push(`/formularios/${form.id}`)}
+              className="cursor-pointer rounded-lg border border-mb-border bg-transparent px-3 py-2.5 font-serif text-[13px] text-mb-text-faint transition-colors hover:border-mb-text-muted hover:text-mb-text"
+            >
+              ✎
             </button>
             <button
               onClick={() => handleDelete(form.id)}

@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Label, Tag, Button, PageHeader } from "@/components/ui";
+import { Card, Label, Tag, Button, PageHeader, EventIcon } from "@/components/ui";
 import { MiniBar } from "@/components/charts";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { getEventsWithStats, deleteEvent } from "@/lib/actions/events";
 import { timeAgo, colorToVariant } from "@/lib/utils";
 import type { EventWithStats } from "@/lib/types";
 
 export default function EventosPage() {
+  const router = useRouter();
   const [events, setEvents] = useState<EventWithStats[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -58,20 +60,17 @@ export default function EventosPage() {
       )}
 
       {events.map((ev) => (
-        <Card key={ev.id} onClick={() => {}}>
+        <Card key={ev.id} onClick={() => router.push(`/eventos/${ev.id}`)}>
           <div className="flex items-start gap-3.5">
-            <div
-              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[10px] border text-lg"
-              style={{
-                background: `color-mix(in srgb, ${ev.color} 13%, transparent)`,
-                borderColor: `color-mix(in srgb, ${ev.color} 27%, transparent)`,
-              }}
-            >
-              {ev.icon}
-            </div>
+            <EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="lg" />
             <div className="flex-1">
-              <div className="text-[15px] font-semibold text-mb-text">
-                {ev.name}
+              <div className="flex items-center gap-2">
+                <div className="text-[15px] font-semibold text-mb-text">
+                  {ev.name}
+                </div>
+                {ev.version > 1 && (
+                  <span className="font-mono text-[10px] text-mb-text-faint">v{ev.version}</span>
+                )}
               </div>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 <Tag variant={colorToVariant(ev.color)}>
@@ -83,15 +82,26 @@ export default function EventosPage() {
                 </Tag>
               </div>
             </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDelete(ev.id);
-              }}
-              className="cursor-pointer border-none bg-transparent text-base text-mb-text-faint hover:text-mb-red"
-            >
-              ✕
-            </button>
+            <div className="flex gap-1.5">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/eventos/${ev.id}`);
+                }}
+                className="cursor-pointer border-none bg-transparent text-sm text-mb-text-faint hover:text-mb-accent"
+              >
+                ✎
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDelete(ev.id);
+                }}
+                className="cursor-pointer border-none bg-transparent text-base text-mb-text-faint hover:text-mb-red"
+              >
+                ✕
+              </button>
+            </div>
           </div>
           {ev.recent_log_counts.some((c) => c > 0) && (
             <div className="mt-3 border-t border-mb-border pt-3">
