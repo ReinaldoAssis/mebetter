@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, Label, Tag, Button, PageHeader, TextInput, BackButton, Pill } from "@/components/ui";
+import { useState } from "react";
+import { Card, Label, Tag, Button, PageHeader, TextInput, BackButton, Pill, Skeleton } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getForms, recordFormResponse, deleteForm } from "@/lib/actions/forms";
 import { createLog } from "@/lib/actions/logs";
+import { useLocalFirstData } from "@/hooks/use-local-first-data";
 import { timeAgo, colorToVariant } from "@/lib/utils";
 import type { FormWithEvents, DbEventField } from "@/lib/types";
 
@@ -202,24 +203,24 @@ function FormAnswer({
 
 export default function FormulariosPage() {
   const router = useRouter();
-  const [forms, setForms] = useState<FormWithEvents[]>([]);
-  const [loading, setLoading] = useState(true);
   const [answering, setAnswering] = useState<string | null>(null);
 
-  const loadForms = async () => {
-    setLoading(true);
-    const data = await getForms();
-    setForms(data);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    loadForms();
-  }, []);
+  const {
+    data: forms,
+    isLoading,
+    isSyncing,
+    isFromCache,
+    refresh,
+  } = useLocalFirstData<FormWithEvents[]>({
+    key: "formularios:list",
+    fetcher: getForms,
+    fallbackData: [],
+    ttlMs: 10 * 60 * 1000,
+  });
 
   const handleDelete = async (formId: string) => {
     await deleteForm(formId);
-    loadForms();
+    await refresh();
   };
 
   const answeringForm = forms.find((f) => f.id === answering);
@@ -231,16 +232,39 @@ export default function FormulariosPage() {
         onBack={() => setAnswering(null)}
         onComplete={() => {
           setAnswering(null);
-          loadForms();
+          void refresh();
         }}
       />
     );
   }
 
-  if (loading) {
+  if (isLoading && forms.length === 0) {
     return (
       <div className="flex flex-col gap-4">
         <PageHeader title="Formulários" subtitle="Carregando..." />
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Card key={`form-skeleton-${i}`}>
+            <div className="flex items-start gap-3">
+              <Skeleton className="h-9 w-9 rounded-lg" />
+              <div className="flex-1">
+                <Skeleton className="h-4 w-36" />
+                <div className="mt-2 flex gap-1.5">
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-5 w-14 rounded-full" />
+                </div>
+              </div>
+            </div>
+            <div className="mt-3.5 flex gap-2">
+              <Skeleton className="h-10 flex-1 rounded-lg" />
+              <Skeleton className="h-10 w-10 rounded-lg" />
+              <Skeleton className="h-10 w-10 rounded-lg" />
+            </div>
+          </Card>
+        ))}
       </div>
     );
   }
@@ -249,7 +273,9 @@ export default function FormulariosPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Formulários"
-        subtitle="Responda múltiplos eventos de uma vez"
+        subtitle={`Responda múltiplos eventos de uma vez${
+          isSyncing ? " · sincronizando" : ""
+        }${isFromCache ? " · cache local" : ""}`}
         action={
           <Link href="/formularios/novo">
             <Button size="sm">+ Novo</Button>
@@ -264,7 +290,7 @@ export default function FormulariosPage() {
       )}
 
       {forms.map((form) => (
-        <Card key={form.id}>
+        <Card key={form.id} className="mb-content-enter">
           <div className="flex items-start gap-3">
             <span className="text-2xl">{form.icon}</span>
             <div className="flex-1">

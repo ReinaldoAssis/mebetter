@@ -1,17 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, Label, Tag, Pill, BackButton, TextInput, Button, EventIcon } from "@/components/ui";
+import { useState } from "react";
+import { Card, Label, Tag, Pill, BackButton, TextInput, Button, EventIcon, Skeleton } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getEvents } from "@/lib/actions/events";
 import { createLog } from "@/lib/actions/logs";
+import { useLocalFirstData } from "@/hooks/use-local-first-data";
 import type { EventWithFields, DbEventField } from "@/lib/types";
 
 export default function NovoLogPage() {
   const router = useRouter();
-  const [events, setEvents] = useState<EventWithFields[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<EventWithFields | null>(null);
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [dateOption, setDateOption] = useState<"Agora" | "Ontem" | "Personalizado">("Agora");
@@ -20,12 +19,12 @@ export default function NovoLogPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    getEvents().then((data) => {
-      setEvents(data);
-      setLoading(false);
-    });
-  }, []);
+  const { data: events, isLoading: loading } = useLocalFirstData<EventWithFields[]>({
+    key: "eventos:for-log-select",
+    fetcher: getEvents,
+    fallbackData: [],
+    ttlMs: 15 * 60 * 1000,
+  });
 
   const handleSelect = (ev: EventWithFields) => {
     setSelected(ev);
@@ -218,6 +217,17 @@ export default function NovoLogPage() {
             <Label>Carregando eventos...</Label>
           </div>
         </div>
+
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={`novo-log-skeleton-${i}`} className="flex items-center gap-3.5">
+            <Skeleton className="h-10 w-10 rounded-lg" />
+            <div className="flex-1">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="mt-2 h-3 w-44" />
+            </div>
+            <Skeleton className="h-2 w-2 rounded-full" />
+          </Card>
+        ))}
       </div>
     );
   }

@@ -48,6 +48,50 @@ body {
   font-family: var(--font-mono);
 }
 
+/* ── Motion primitives ───────────────────────────── */
+
+@keyframes mb-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes mb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mb-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-mb-surface-hover) 0%,
+    color-mix(in srgb, var(--color-mb-text-faint) 18%, var(--color-mb-surface-hover)) 50%,
+    var(--color-mb-surface-hover) 100%
+  );
+  background-size: 200% 100%;
+  animation: mb-shimmer 1.4s linear infinite;
+}
+
+.mb-content-enter {
+  animation: mb-fade-up 260ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-skeleton,
+  .mb-content-enter {
+    animation: none;
+  }
+}
+
 /* ── Scrollbar ────────────────────────────────────── */
 
 ::-webkit-scrollbar {

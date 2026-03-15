@@ -1,33 +1,49 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, Label, Tag, Button, PageHeader, EventIcon } from "@/components/ui";
+import { Card, Label, Tag, Button, PageHeader, EventIcon, Skeleton } from "@/components/ui";
 import { MiniBar } from "@/components/charts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getEventsWithStats, deleteEvent } from "@/lib/actions/events";
 import { getRecentLogs } from "@/lib/actions/logs";
+import { useLocalFirstData } from "@/hooks/use-local-first-data";
 import { timeAgo, colorToVariant } from "@/lib/utils";
 import type { EventWithStats, LogWithDetails } from "@/lib/types";
 
 export default function EventosPage() {
   const router = useRouter();
-  const [events, setEvents] = useState<EventWithStats[]>([]);
-  const [recentLogs, setRecentLogs] = useState<LogWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: events,
+    isLoading: eventsLoading,
+    isSyncing: eventsSyncing,
+    isFromCache: eventsFromCache,
+    refresh: refreshEvents,
+  } = useLocalFirstData<EventWithStats[]>({
+    key: "eventos:list",
+    fetcher: getEventsWithStats,
+    fallbackData: [],
+    ttlMs: 10 * 60 * 1000,
+  });
 
-  useEffect(() => {
-    Promise.all([getEventsWithStats(), getRecentLogs(5)]).then(([eventsData, logsData]) => {
-      setEvents(eventsData);
-      setRecentLogs(logsData);
-      setLoading(false);
-    });
-  }, []);
+  const {
+    data: recentLogs,
+    isLoading: logsLoading,
+    isSyncing: logsSyncing,
+    isFromCache: logsFromCache,
+    refresh: refreshLogs,
+  } = useLocalFirstData<LogWithDetails[]>({
+    key: "eventos:recent-logs",
+    fetcher: () => getRecentLogs(5),
+    fallbackData: [],
+    ttlMs: 3 * 60 * 1000,
+  });
+
+  const loading = (eventsLoading && events.length === 0) || (logsLoading && recentLogs.length === 0);
 
   const handleDelete = async (id: string) => {
     if (!confirm("Excluir este evento e todos os seus logs?")) return;
     await deleteEvent(id);
-    setEvents((prev) => prev.filter((e) => e.id !== id));
+    await Promise.all([refreshEvents(), refreshLogs()]);
   };
 
   return (
@@ -37,7 +53,9 @@ export default function EventosPage() {
         subtitle={
           loading
             ? "Carregando..."
-            : `${recentLogs.length} logs recentes · ${events.length} evento${events.length !== 1 ? "s" : ""}`
+            : `${recentLogs.length} logs recentes · ${events.length} evento${events.length !== 1 ? "s" : ""}${
+                eventsSyncing || logsSyncing ? " · sincronizando" : ""
+              }${eventsFromCache || logsFromCache ? " · cache local" : ""}`
         }
         action={
           <div className="flex gap-2">
@@ -63,13 +81,26 @@ export default function EventosPage() {
         </div>
 
         {loading ? (
-          <div className="py-3 text-sm text-mb-text-muted">Carregando logs...</div>
+          <div className="flex flex-col gap-2 py-1">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="rounded-lg border border-mb-border bg-mb-surface-hover px-3 py-2.5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+                <div className="flex gap-1.5">
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : recentLogs.length === 0 ? (
           <div className="py-3 text-sm text-mb-text-muted">Nenhum log registrado ainda.</div>
         ) : (
           <div className="flex flex-col gap-2">
             {recentLogs.map((log) => (
-              <div key={log.id} className="rounded-lg border border-mb-border bg-mb-surface-hover px-3 py-2.5">
+              <div key={log.id} className="mb-content-enter rounded-lg border border-mb-border bg-mb-surface-hover px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-mb-text">
                     <EventIcon icon={log.event.icon} iconUrl={log.event.icon_url} size="sm" />
@@ -111,8 +142,27 @@ export default function EventosPage() {
         </Card>
       )}
 
-      {events.map((ev) => (
-        <Card key={ev.id} onClick={() => router.push(`/eventos/${ev.id}`)}>
+      {loading
+        ? Array.from({ length: 3 }).map((_, i) => (
+            <Card key={`event-skeleton-${i}`}>
+              <div className="flex items-start gap-3.5">
+                <Skeleton className="h-10 w-10 rounded-lg" />
+                <div className="flex-1">
+                  <Skeleton className="h-4 w-40" />
+                  <div className="mt-2 flex gap-2">
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                    <Skeleton className="h-5 w-24 rounded-full" />
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 border-t border-mb-border pt-3">
+                <Skeleton className="h-8 w-full rounded" />
+              </div>
+            </Card>
+          ))
+        : events.map((ev) => (
+        <Card key={ev.id} onClick={() => router.push(`/eventos/${ev.id}`)} className="mb-content-enter">
           <div className="flex items-start gap-3.5">
             <EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="lg" />
             <div className="flex-1">

@@ -115,6 +115,16 @@ export function Card({ children, className, onClick, dashed }: CardProps) {
   );
 }
 
+/* ── Skeleton ─────────────────────────────────────── */
+
+interface SkeletonProps {
+  className?: string;
+}
+
+export function Skeleton({ className }: SkeletonProps) {
+  return <div className={clsx("mb-skeleton rounded-md", className)} aria-hidden="true" />;
+}
+
 /* ── Pill ─────────────────────────────────────────── */
 
 interface PillProps {

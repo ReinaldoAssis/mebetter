@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 /* ── MiniBar chart ────────────────────────────────── */
 
 interface MiniBarProps {
@@ -9,7 +11,12 @@ interface MiniBarProps {
 }
 
 export function MiniBar({ data, color = "#c9a84c", height = 48 }: MiniBarProps) {
-  const max = Math.max(...data);
+  const max = useMemo(() => Math.max(1, ...data), [data]);
+
+  if (data.length === 0) {
+    return <div className="mb-skeleton rounded" style={{ height }} aria-hidden="true" />;
+  }
+
   return (
     <div className="flex items-end gap-[3px]" style={{ height }}>
       {data.map((v, i) => (
@@ -43,27 +50,35 @@ export function Sparkline({
   h = 48,
   w = 120,
 }: SparklineProps) {
-  const max = Math.max(...data);
-  const min = Math.min(...data);
-  const range = max - min || 1;
-  const pts = data
-    .map(
-      (v, i) =>
-        `${(i / (data.length - 1)) * w},${h - ((v - min) / range) * (h - 6) - 3}`
-    )
-    .join(" ");
-  const lastY = h - ((data[data.length - 1] - min) / range) * (h - 6) - 3;
+  const line = useMemo(() => {
+    if (data.length < 2) return null;
+    const max = Math.max(...data);
+    const min = Math.min(...data);
+    const range = max - min || 1;
+    const pts = data
+      .map(
+        (v, i) =>
+          `${(i / (data.length - 1)) * w},${h - ((v - min) / range) * (h - 6) - 3}`
+      )
+      .join(" ");
+    const lastY = h - ((data[data.length - 1] - min) / range) * (h - 6) - 3;
+    return { pts, lastY };
+  }, [data, h, w]);
+
+  if (!line) {
+    return <div className="mb-skeleton rounded" style={{ height: h, width: w }} aria-hidden="true" />;
+  }
 
   return (
     <svg width={w} height={h} style={{ overflow: "visible" }}>
       <polyline
-        points={pts}
+        points={line.pts}
         fill="none"
         stroke={color}
         strokeWidth={1.5}
         strokeLinejoin="round"
       />
-      <circle cx={w} cy={lastY} r={3} fill={color} />
+      <circle cx={w} cy={line.lastY} r={3} fill={color} />
     </svg>
   );
 }

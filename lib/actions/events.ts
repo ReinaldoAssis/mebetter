@@ -54,61 +54,71 @@ export async function getEventsWithStats(): Promise<EventWithStats[]> {
 
   if (!events) return [];
 
-  // Get log counts and last log for each event
-  const enriched: EventWithStats[] = [];
+  const eventRows = events as Record<string, unknown>[];
+  const eventIds = eventRows.map((event) => event.id as string);
+  const fourteenDaysAgo = new Date();
+  fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
 
-  for (const event of events as Record<string, unknown>[]) {
-    const eventId = event.id as string;
-    // Total log count
-    const { count } = await supabase
+  const statsByEvent = new Map<
+    string,
+    { log_count: number; last_log_at: string | null; recent_log_counts: number[] }
+  >();
+
+  for (const eventId of eventIds) {
+    statsByEvent.set(eventId, {
+      log_count: 0,
+      last_log_at: null,
+      recent_log_counts: new Array(14).fill(0),
+    });
+  }
+
+  if (eventIds.length > 0) {
+    const { data: logs, error: logsError } = await supabase
       .from("logs")
-      .select("*", { count: "exact", head: true })
-      .eq("event_id", eventId);
-
-    // Last log
-    const { data: lastLog } = await supabase
-      .from("logs")
-      .select("logged_at")
-      .eq("event_id", eventId)
-      .order("logged_at", { ascending: false })
-      .limit(1)
-      .single();
-
-    // Logs per day for last 14 days
-    const fourteenDaysAgo = new Date();
-    fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-
-    const { data: recentLogs } = await supabase
-      .from("logs")
-      .select("logged_at")
-      .eq("event_id", eventId)
-      .gte("logged_at", fourteenDaysAgo.toISOString())
+      .select("event_id, logged_at")
+      .eq("user_id", user.id)
+      .in("event_id", eventIds)
       .order("logged_at", { ascending: true });
 
-    // Bucket into 14 days
-    const dailyCounts = new Array(14).fill(0);
-    for (const log of recentLogs ?? []) {
-      const d = new Date(log.logged_at);
-      const dayIndex = Math.floor(
-        (d.getTime() - fourteenDaysAgo.getTime()) / (1000 * 60 * 60 * 24)
-      );
-      if (dayIndex >= 0 && dayIndex < 14) {
-        dailyCounts[dayIndex]++;
+    if (logsError) {
+      console.error("getEventsWithStats logs error:", logsError);
+    } else {
+      for (const log of logs ?? []) {
+        const stats = statsByEvent.get(log.event_id);
+        if (!stats) continue;
+
+        stats.log_count += 1;
+        stats.last_log_at = log.logged_at;
+
+        const d = new Date(log.logged_at);
+        const dayIndex = Math.floor(
+          (d.getTime() - fourteenDaysAgo.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        if (dayIndex >= 0 && dayIndex < 14) {
+          stats.recent_log_counts[dayIndex] += 1;
+        }
       }
     }
+  }
 
-    enriched.push({
+  return eventRows.map((event) => {
+    const eventId = event.id as string;
+    const stats = statsByEvent.get(eventId) ?? {
+      log_count: 0,
+      last_log_at: null,
+      recent_log_counts: new Array(14).fill(0),
+    };
+
+    return {
       ...(event as unknown as DbEvent),
       event_fields: ((event.event_fields ?? []) as DbEventField[]).sort(
         (a: DbEventField, b: DbEventField) => a.sort_order - b.sort_order
       ),
-      log_count: count ?? 0,
-      last_log_at: lastLog?.logged_at ?? null,
-      recent_log_counts: dailyCounts,
-    });
-  }
-
-  return enriched;
+      log_count: stats.log_count,
+      last_log_at: stats.last_log_at,
+      recent_log_counts: stats.recent_log_counts,
+    };
+  });
 }
 
 /* ── Fetch single event ──────────────────────────────── */
