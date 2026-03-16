@@ -319,117 +319,9 @@ export default function DashboardPage() {
       {showDashboardSkeleton ? (
         <DashboardSkeleton />
       ) : (
-        <>
-          {/* Dashboard grid */}
-          <div className="grid grid-cols-2 gap-3">
-            {/* Streak */}
-            <Card>
-              <Label>Streak ativo</Label>
-              <div className="mt-2 flex items-end gap-2">
-                {streakLoading && streak.days.length === 0 ? (
-                  <Skeleton className="h-10 w-20" />
-                ) : (
-                  <>
-                    <span className="font-serif text-[40px] leading-none text-mb-accent">
-                      {streak.current}
-                    </span>
-                    <span className="mb-1.5 text-[13px] text-mb-text-muted">dias</span>
-                  </>
-                )}
-              </div>
-              <div className="mt-2.5 flex gap-1">
-                {(streak.days.length > 0 ? streak.days : new Array(14).fill(0)).map((v, i) => (
-                  <div
-                    key={i}
-                    className={`h-3.5 w-3.5 rounded-[3px] ${
-                      streakLoading && streak.days.length === 0
-                        ? "mb-skeleton"
-                        : v
-                          ? "bg-mb-accent"
-                          : "bg-mb-border"
-                    }`}
-                  />
-                ))}
-              </div>
-            </Card>
-
-            {/* Total logs */}
-            <Card>
-              <Label>Total de logs</Label>
-              <div className="mt-2 flex items-end justify-between">
-                {totalsLoading && sparkline.length === 0 ? (
-                  <Skeleton className="h-10 w-20" />
-                ) : (
-                  <span className="font-serif text-[40px] leading-none text-mb-text">
-                    {totalLogs}
-                  </span>
-                )}
-                <Sparkline data={sparkline.length > 0 ? sparkline : [0, 0]} />
-              </div>
-            </Card>
-
-            {/* Dynamic event widgets */}
-            {topEventsLoading && topEvents.length === 0
-              ? Array.from({ length: 2 }).map((_, i) => (
-                <Card key={`top-event-skeleton-${i}`}>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <Skeleton className="h-3 w-24" />
-                      <Skeleton className="mt-2 h-8 w-14" />
-                      <Skeleton className="mt-2 h-3 w-20" />
-                    </div>
-                    <Skeleton className="h-5 w-16 rounded-full" />
-                  </div>
-                  <Skeleton className="mt-3 h-10 w-full rounded" />
-                  <Skeleton className="mt-2 h-3 w-24" />
-                </Card>
-              ))
-              : topEvents.map((ev) => (
-              <Card key={ev.id} className="mb-content-enter">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <Label><EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="sm" className="inline mr-1" />{ev.name}</Label>
-                    <div className="mt-1.5 font-serif text-[28px] leading-none text-mb-text">
-                      {ev.log_count}
-                    </div>
-                    <div className="mt-1 text-xs text-mb-text-muted">
-                      logs registrados
-                    </div>
-                  </div>
-                  <Tag variant={colorToVariant(ev.color)}>
-                    {ev.event_fields.length} campos
-                  </Tag>
-                </div>
-                <div className="mt-3">
-                  <Sparkline
-                    data={ev.recent_log_counts}
-                    w={160}
-                    h={40}
-                    color={ev.color}
-                  />
-                </div>
-                <div className="mt-2">
-                  <Label>último: {timeAgo(ev.last_log_at)}</Label>
-                </div>
-              </Card>
-            ))}
-
-            {/* Add widget slot */}
-            <Link href="/eventos/novo" className="no-underline">
-              <Card
-                dashed
-                className="flex min-h-[100px] flex-col items-center justify-center opacity-60"
-              >
-                <div className="text-2xl text-mb-text-faint">+</div>
-                <Label>Criar evento</Label>
-              </Card>
-            </Link>
-          </div>
-
-          <AnalyticsSection period={period} />
-
-          {/* Recent logs */}
-          <div>
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(280px,0.95fr)_minmax(560px,1.7fr)_minmax(380px,1.35fr)] lg:items-start lg:gap-6 xl:gap-8">
+          {/* Recent logs: first column on desktop, keeps original position on mobile */}
+          <div className="order-3 lg:order-1">
             <div className="mb-2.5 flex items-center justify-between">
               <Label size="sm">Logs recentes</Label>
               <Link
@@ -513,7 +405,116 @@ export default function DashboardPage() {
               )
             )}
           </div>
-        </>
+
+          <div className="order-1 grid grid-cols-2 gap-3 lg:order-2">
+            {/* Streak */}
+            <Card>
+              <Label>Streak ativo</Label>
+              <div className="mt-2 flex items-end gap-2">
+                {streakLoading && streak.days.length === 0 ? (
+                  <Skeleton className="h-10 w-20" />
+                ) : (
+                  <>
+                    <span className="font-serif text-[40px] leading-none text-mb-accent">
+                      {streak.current}
+                    </span>
+                    <span className="mb-1.5 text-[13px] text-mb-text-muted">dias</span>
+                  </>
+                )}
+              </div>
+              <div className="mt-2.5 flex gap-1">
+                {(streak.days.length > 0 ? streak.days : new Array(14).fill(0)).map((v, i) => (
+                  <div
+                    key={i}
+                    className={`h-3.5 w-3.5 rounded-[3px] ${
+                      streakLoading && streak.days.length === 0
+                        ? "mb-skeleton"
+                        : v
+                          ? "bg-mb-accent"
+                          : "bg-mb-border"
+                    }`}
+                  />
+                ))}
+              </div>
+            </Card>
+
+            {/* Total logs */}
+            <Card>
+              <Label>Total de logs</Label>
+              <div className="mt-2 flex items-end justify-between">
+                {totalsLoading && sparkline.length === 0 ? (
+                  <Skeleton className="h-10 w-20" />
+                ) : (
+                  <span className="font-serif text-[40px] leading-none text-mb-text">
+                    {totalLogs}
+                  </span>
+                )}
+                <Sparkline data={sparkline.length > 0 ? sparkline : [0, 0]} />
+              </div>
+            </Card>
+
+            {/* Dynamic event widgets */}
+            {topEventsLoading && topEvents.length === 0
+              ? Array.from({ length: 2 }).map((_, i) => (
+                <Card key={`top-event-skeleton-${i}`}>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <Skeleton className="h-3 w-24" />
+                      <Skeleton className="mt-2 h-8 w-14" />
+                      <Skeleton className="mt-2 h-3 w-20" />
+                    </div>
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                  </div>
+                  <Skeleton className="mt-3 h-10 w-full rounded" />
+                  <Skeleton className="mt-2 h-3 w-24" />
+                </Card>
+              ))
+              : topEvents.map((ev) => (
+              <Card key={ev.id} className="mb-content-enter overflow-hidden">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <Label><EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="sm" className="inline mr-1" />{ev.name}</Label>
+                    <div className="mt-1.5 font-serif text-[28px] leading-none text-mb-text">
+                      {ev.log_count}
+                    </div>
+                    <div className="mt-1 text-xs text-mb-text-muted">
+                      logs registrados
+                    </div>
+                  </div>
+                  <Tag variant={colorToVariant(ev.color)}>
+                    {ev.event_fields.length} campos
+                  </Tag>
+                </div>
+                <div className="mt-3">
+                  <Sparkline
+                    data={ev.recent_log_counts}
+                    h={40}
+                    fitContainer
+                    color={ev.color}
+                  />
+                </div>
+                <div className="mt-2">
+                  <Label>último: {timeAgo(ev.last_log_at)}</Label>
+                </div>
+              </Card>
+            ))}
+
+            {/* Add widget slot */}
+            <Link href="/eventos/novo" className="no-underline">
+              <Card
+                dashed
+                className="flex min-h-[100px] flex-col items-center justify-center opacity-60"
+              >
+                <div className="text-2xl text-mb-text-faint">+</div>
+                <Label>Criar evento</Label>
+              </Card>
+            </Link>
+          </div>
+
+          <div className="order-2 flex flex-col gap-4 lg:order-3">
+            <AnalyticsSection period={period} />
+          </div>
+        </div>
       )}
     </div>
   );

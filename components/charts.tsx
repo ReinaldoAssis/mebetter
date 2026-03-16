@@ -42,6 +42,7 @@ interface SparklineProps {
   color?: string;
   h?: number;
   w?: number;
+  fitContainer?: boolean;
 }
 
 export function Sparkline({
@@ -49,6 +50,7 @@ export function Sparkline({
   color = "#c9a84c",
   h = 48,
   w = 120,
+  fitContainer = false,
 }: SparklineProps) {
   const line = useMemo(() => {
     if (data.length < 2) return null;
@@ -66,11 +68,23 @@ export function Sparkline({
   }, [data, h, w]);
 
   if (!line) {
-    return <div className="mb-skeleton rounded" style={{ height: h, width: w }} aria-hidden="true" />;
+    return (
+      <div
+        className="mb-skeleton rounded"
+        style={{ height: h, width: fitContainer ? "100%" : w }}
+        aria-hidden="true"
+      />
+    );
   }
 
   return (
-    <svg width={w} height={h} style={{ overflow: "visible" }}>
+    <svg
+      width={fitContainer ? "100%" : w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      preserveAspectRatio="none"
+      style={{ overflow: "hidden" }}
+    >
       <polyline
         points={line.pts}
         fill="none"
@@ -78,7 +92,7 @@ export function Sparkline({
         strokeWidth={1.5}
         strokeLinejoin="round"
       />
-      <circle cx={w} cy={line.lastY} r={3} fill={color} />
+      <circle cx={w - 3} cy={line.lastY} r={3} fill={color} />
     </svg>
   );
 }

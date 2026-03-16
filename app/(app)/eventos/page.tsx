@@ -47,7 +47,7 @@ export default function EventosPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:gap-5">
       <PageHeader
         title="Eventos"
         subtitle={
@@ -143,7 +143,8 @@ export default function EventosPage() {
       )}
 
       {loading
-        ? Array.from({ length: 3 }).map((_, i) => (
+        ? <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, i) => (
             <Card key={`event-skeleton-${i}`}>
               <div className="flex items-start gap-3.5">
                 <Skeleton className="h-10 w-10 rounded-lg" />
@@ -160,9 +161,11 @@ export default function EventosPage() {
                 <Skeleton className="h-8 w-full rounded" />
               </div>
             </Card>
-          ))
-        : events.map((ev) => (
-        <Card key={ev.id} onClick={() => router.push(`/eventos/${ev.id}`)} className="mb-content-enter">
+          ))}
+          </div>
+        : <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {events.map((ev) => (
+        <Card key={ev.id} onClick={() => router.push(`/eventos/${ev.id}`)} className="mb-content-enter lg:min-h-[162px]">
           <div className="flex items-start gap-3.5">
             <EventIcon icon={ev.icon} iconUrl={ev.icon_url} size="lg" />
             <div className="flex-1">
@@ -216,6 +219,7 @@ export default function EventosPage() {
           )}
         </Card>
       ))}
+      </div>}
 
       {!loading && events.length > 0 && (
         <Link href="/eventos/novo" className="no-underline">

@@ -289,6 +289,7 @@ export default function FormulariosPage() {
         </div>
       )}
 
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {forms.map((form) => (
         <Card key={form.id} className="mb-content-enter">
           <div className="flex items-start gap-3">
@@ -337,6 +338,7 @@ export default function FormulariosPage() {
           </div>
         </Card>
       ))}
+      </div>
     </div>
   );
 }
